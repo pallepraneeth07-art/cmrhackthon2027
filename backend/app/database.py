@@ -1,5 +1,7 @@
 import json
+import os
 import sqlite3
+import tempfile
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -116,7 +118,15 @@ class GreenMindDatabase:
 
     def __init__(self, settings: Settings):
         self.settings = settings
-        self.db_path = str(Path(settings.sqlite_db_path))
+        raw_path = Path(settings.sqlite_db_path)
+        if os.getenv("VERCEL") or os.getenv("VERCEL_ENV"):
+            self.db_path = str(Path(tempfile.gettempdir()) / raw_path.name)
+        else:
+            parent = raw_path.resolve().parent
+            if os.access(parent, os.W_OK):
+                self.db_path = str(raw_path)
+            else:
+                self.db_path = str(Path(tempfile.gettempdir()) / raw_path.name)
         self.supabase_client = None
         if settings.supabase_enabled:
             try:

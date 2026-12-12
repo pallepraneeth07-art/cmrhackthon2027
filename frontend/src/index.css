@@ -1,0 +1,135 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-earth-50 text-slate-900;
+    font-family:
+      'Plus Jakarta Sans',
+      'Inter',
+      'Noto Sans',
+      'Noto Sans Devanagari',
+      'Noto Sans Telugu',
+      'Noto Sans Tamil',
+      'Noto Sans Kannada',
+      'Noto Sans Malayalam',
+      'Noto Sans Bengali',
+      'Noto Sans Gujarati',
+      'Noto Sans Gurmukhi',
+      'Noto Sans Oriya',
+      'Noto Sans Nastaliq Urdu',
+      'Noto Sans Ol Chiki',
+      'Noto Sans Meetei Mayek',
+      system-ui,
+      sans-serif;
+  }
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes voiceBar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.voice-pulse {
+  animation: pulseRing 1.6s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-float-slow {
+  animation: floatSlow 5s ease-in-out infinite;
+}
+
+.voice-wave-bar {
+  animation: voiceBar 0.75s ease-in-out infinite;
+  transform-origin: bottom;
+}
+
+.loading-shimmer {
+  background: linear-gradient(90deg, #f3efe8 25%, #e5ddd0 50%, #f3efe8 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+
+.card-interactive {
+  @apply transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft;
+}
+
+.btn-interactive {
+  @apply transition-all duration-150 active:scale-[0.98];
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .voice-pulse,
+  .animate-fade-up,
+  .animate-float-slow,
+  .voice-wave-bar,
+  .loading-shimmer {
+    animation: none !important;
+  }
+  .card-interactive,
+  .btn-interactive {
+    transition: none !important;
+    transform: none !important;
+  }
+}

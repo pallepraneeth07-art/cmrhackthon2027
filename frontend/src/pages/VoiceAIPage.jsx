@@ -80,10 +80,10 @@ export default function VoiceAIPage() {
       setSystemVoices(list);
     }
     loadVoices();
-    window.speechSynthesis.onvoiceschanged = loadVoices;
+    window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
     return () => {
       window.speechSynthesis.cancel();
-      window.speechSynthesis.onvoiceschanged = null;
+      window.speechSynthesis.removeEventListener('voiceschanged', loadVoices);
     };
   }, [ttsSupported]);
 
@@ -99,6 +99,14 @@ export default function VoiceAIPage() {
     );
     return filtered.length > 0 ? filtered : systemVoices;
   }, [systemVoices, currentLangMeta]);
+
+  // Clear incompatible voice URI when switching languages
+  useEffect(() => {
+    if (selectedVoiceURI && matchingVoices.length > 0) {
+      const stillValid = matchingVoices.some((v) => v.voiceURI === selectedVoiceURI);
+      if (!stillValid) setSelectedVoiceURI('');
+    }
+  }, [matchingVoices, selectedVoiceURI, setSelectedVoiceURI]);
 
   function speakText(text, speechLang) {
     if (!ttsSupported || !voiceEnabled) return;

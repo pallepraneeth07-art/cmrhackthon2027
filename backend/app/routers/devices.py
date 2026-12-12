@@ -68,14 +68,14 @@ def send_device_command(
     if payload.mode == "hardware" and dev.get("connection_status") != "connected":
         raise HTTPException(status_code=400, detail="ESP32 hardware is disconnected. Command blocked.")
 
-    status_map = {
-        "fan_on": ("fan_status", "ON"),
-        "fan_off": ("fan_status", "OFF"),
-        "mist_on": ("misting_status", "ON"),
-        "mist_off": ("misting_status", "OFF"),
+    actuator_updates = {
+        "fan_on": ("UPDATE devices SET fan_status = 'ON' WHERE device_id = ?", "ON"),
+        "fan_off": ("UPDATE devices SET fan_status = 'OFF' WHERE device_id = ?", "OFF"),
+        "mist_on": ("UPDATE devices SET misting_status = 'ON' WHERE device_id = ?", "ON"),
+        "mist_off": ("UPDATE devices SET misting_status = 'OFF' WHERE device_id = ?", "OFF"),
     }
-    col, val = status_map[cmd]
-    db.execute(f"UPDATE devices SET {col} = ? WHERE device_id = ?", (val, target_device))
+    sql, val = actuator_updates[cmd]
+    db.execute(sql, (target_device,))
     cmd_id = queue_device_command(db, target_device, cmd, "user", reason, payload.mode)
     return {"executed": True, "command_id": cmd_id, "command_type": cmd, "status": val, "recorded_at": utc_now_iso()}
 

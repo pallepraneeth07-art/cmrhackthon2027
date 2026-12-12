@@ -149,8 +149,8 @@ export default function IrrigationPage() {
           <div className="flex flex-wrap gap-3">
             <button
               onClick={() => sendControl('start')}
-              disabled={isPumpOn || dev?.emergency_stop}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white shadow-soft hover:bg-brand-700 disabled:opacity-50"
+              disabled={isPumpOn || Boolean(dev?.emergency_stop)}
+              className="btn-interactive inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white shadow-soft hover:bg-brand-700 disabled:opacity-50"
             >
               <Power className="h-4 w-4" />
               Start Pump Manually

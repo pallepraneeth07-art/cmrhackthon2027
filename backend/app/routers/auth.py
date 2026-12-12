@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.config import Settings, get_settings
 from app.database import GreenMindDatabase, get_db, utc_now_iso
@@ -22,6 +22,7 @@ from app.schemas import (
 )
 from app.security import (
     create_access_token,
+    enforce_rate_limit,
     get_current_user_claims,
     hash_password,
     verify_password,
@@ -118,9 +119,11 @@ def _find_valid_reset_record(
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 def register(
     payload: UserRegisterRequest,
+    request: Request,
     db: GreenMindDatabase = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ):
+    enforce_rate_limit(request, "register", max_requests=15, window_seconds=60)
     email_norm = payload.email.strip().lower()
     if payload.confirm_password is not None and payload.password != payload.confirm_password:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Passwords do not match.")
@@ -156,9 +159,11 @@ def register(
 @router.post("/login", response_model=AuthResponse)
 def login(
     payload: UserLoginRequest,
+    request: Request,
     db: GreenMindDatabase = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ):
+    enforce_rate_limit(request, "login", max_requests=25, window_seconds=60)
     email_norm = payload.email.strip().lower()
     user_row = db.fetch_one("SELECT * FROM users WHERE email = ?", (email_norm,))
     if not user_row or not verify_password(payload.password, user_row["password_hash"]):
@@ -171,14 +176,16 @@ def login(
 @router.post("/forgot-password")
 def forgot_password(
     payload: ForgotPasswordRequest,
+    request: Request,
     db: GreenMindDatabase = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ):
+    enforce_rate_limit(request, "forgot_password", max_requests=10, window_seconds=60)
     email_norm = payload.email.strip().lower()
     user_row = db.fetch_one("SELECT id, full_name, email FROM users WHERE email = ?", (email_norm,))
 
     if not user_row:
-        # Never leak whether an email exists when SMTP is live; return uniform response
+        # Uniform response: never expose whether an email is registered
         return {
             "status": "accepted",
             "email_delivery_mode": "smtp_live" if settings.smtp_configured else "smtp_not_configured",
@@ -213,6 +220,14 @@ def forgot_password(
         settings, email_norm, user_row["full_name"], otp_code, reset_token
     )
 
+    # Never pretend success if SMTP IS configured and delivery actually failed
+    if settings.smtp_configured and not sent:
+        db.execute("UPDATE password_reset_tokens SET used = 1 WHERE email = ? AND used = 0", (email_norm,))
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to send password reset email. Please verify SMTP settings or try again later.",
+        )
+
     response = {
         "status": "accepted",
         "email_delivery_mode": "smtp_live" if sent else "smtp_not_configured",
@@ -228,8 +243,10 @@ def forgot_password(
 @router.post("/verify-reset-otp")
 def verify_reset_otp(
     payload: VerifyResetOtpRequest,
+    request: Request,
     db: GreenMindDatabase = Depends(get_db),
 ):
+    enforce_rate_limit(request, "verify_reset_otp", max_requests=15, window_seconds=60)
     email_norm = payload.email.strip().lower()
     _find_valid_reset_record(db, email_norm, payload.otp_code, payload.reset_token)
     return {"valid": True, "message": "Verification code confirmed."}
@@ -238,8 +255,10 @@ def verify_reset_otp(
 @router.post("/reset-password")
 def reset_password(
     payload: ResetPasswordRequest,
+    request: Request,
     db: GreenMindDatabase = Depends(get_db),
 ):
+    enforce_rate_limit(request, "reset_password", max_requests=10, window_seconds=60)
     if payload.new_password != payload.confirm_password:
         raise HTTPException(status_code=400, detail="Passwords do not match.")
     _validate_password_strength(payload.new_password)

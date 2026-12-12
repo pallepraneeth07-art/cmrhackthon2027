@@ -1,16 +1,48 @@
 import hashlib
 import hmac
 import secrets
+import time
+from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from threading import Lock
+from typing import Deque, Dict, Optional
 
 import jwt
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.config import Settings, get_settings
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+# Lightweight in-memory sliding-window rate limiter for auth endpoints
+_RATE_BUCKETS: Dict[str, Deque[float]] = defaultdict(deque)
+_RATE_LOCK = Lock()
+
+
+def enforce_rate_limit(request: Request, action: str, max_requests: int = 20, window_seconds: int = 60) -> None:
+    """Enforce sliding-window rate limiting per client IP and endpoint action."""
+    client_ip = request.client.host if request.client else "unknown"
+    key = f"{action}:{client_ip}"
+    now = time.monotonic()
+    cutoff = now - window_seconds
+
+    with _RATE_LOCK:
+        bucket = _RATE_BUCKETS[key]
+        while bucket and bucket[0] < cutoff:
+            bucket.popleft()
+        if len(bucket) >= max_requests:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many requests. Please wait a minute before trying again.",
+            )
+        bucket.append(now)
+
+
+def clear_rate_limits() -> None:
+    """Helper for automated tests to reset rate-limit buckets cleanly."""
+    with _RATE_LOCK:
+        _RATE_BUCKETS.clear()
 
 
 def hash_password(password: str) -> str:

@@ -29,30 +29,108 @@ export function getLanguageMeta(code) {
   return ALL_LANGUAGES.find((l) => l.code === code) || ALL_LANGUAGES[0];
 }
 
-// Approximate state/region bounding boxes in India -> regional language suggestion
-const INDIA_REGIONS = [
-  { state: 'Kerala', lang: 'ml', minLat: 8.1, maxLat: 12.8, minLon: 74.8, maxLon: 77.6 },
-  { state: 'Tamil Nadu', lang: 'ta', minLat: 8.0, maxLat: 13.6, minLon: 76.2, maxLon: 80.4 },
-  { state: 'Karnataka', lang: 'kn', minLat: 11.5, maxLat: 18.5, minLon: 74.0, maxLon: 78.6 },
-  { state: 'Telangana / Andhra Pradesh', lang: 'te', minLat: 12.6, maxLat: 19.9, minLon: 77.2, maxLon: 84.8 },
-  { state: 'Goa', lang: 'kok', minLat: 14.8, maxLat: 15.8, minLon: 73.6, maxLon: 74.4 },
-  { state: 'Maharashtra', lang: 'mr', minLat: 15.6, maxLat: 22.1, minLon: 72.6, maxLon: 80.9 },
-  { state: 'Gujarat', lang: 'gu', minLat: 20.1, maxLat: 24.7, minLon: 68.1, maxLon: 74.5 },
-  { state: 'Odisha', lang: 'or', minLat: 17.8, maxLat: 22.6, minLon: 81.3, maxLon: 87.5 },
-  { state: 'West Bengal', lang: 'bn', minLat: 21.5, maxLat: 27.3, minLon: 85.8, maxLon: 89.9 },
-  { state: 'Manipur', lang: 'mni', minLat: 23.8, maxLat: 25.7, minLon: 93.0, maxLon: 94.8 },
-  { state: 'Assam', lang: 'as', minLat: 24.1, maxLat: 28.0, minLon: 89.7, maxLon: 96.0 },
-  { state: 'Sikkim / Darjeeling', lang: 'ne', minLat: 27.0, maxLat: 28.2, minLon: 88.0, maxLon: 88.9 },
-  { state: 'Punjab', lang: 'pa', minLat: 29.5, maxLat: 32.6, minLon: 73.8, maxLon: 76.9 },
-  { state: 'Jammu & Kashmir', lang: 'ks', minLat: 32.2, maxLat: 35.2, minLon: 73.7, maxLon: 76.8 },
-  { state: 'Northern / Central India', lang: 'hi', minLat: 21.2, maxLat: 31.5, minLon: 70.0, maxLon: 88.0 },
+// Regional hubs across Indian states/UTs for accurate nearest-centroid state detection
+const INDIA_REGIONAL_HUBS = [
+  // Telangana & Andhra Pradesh -> Telugu
+  { state: 'Telangana', lang: 'te', lat: 17.385, lon: 78.4867 }, // Hyderabad
+  { state: 'Telangana', lang: 'te', lat: 17.9689, lon: 79.5941 }, // Warangal
+  { state: 'Telangana', lang: 'te', lat: 18.6725, lon: 78.0941 }, // Nizamabad
+  { state: 'Andhra Pradesh', lang: 'te', lat: 16.5062, lon: 80.648 }, // Vijayawada
+  { state: 'Andhra Pradesh', lang: 'te', lat: 17.6868, lon: 83.2185 }, // Visakhapatnam
+  { state: 'Andhra Pradesh', lang: 'te', lat: 13.6288, lon: 79.4192 }, // Tirupati
+  { state: 'Andhra Pradesh', lang: 'te', lat: 15.8281, lon: 78.0373 }, // Kurnool
+
+  // Tamil Nadu -> Tamil
+  { state: 'Tamil Nadu', lang: 'ta', lat: 13.0827, lon: 80.2707 }, // Chennai
+  { state: 'Tamil Nadu', lang: 'ta', lat: 11.0168, lon: 76.9558 }, // Coimbatore
+  { state: 'Tamil Nadu', lang: 'ta', lat: 9.9252, lon: 78.1198 }, // Madurai
+  { state: 'Tamil Nadu', lang: 'ta', lat: 10.7905, lon: 78.7047 }, // Tiruchirappalli
+
+  // Karnataka -> Kannada
+  { state: 'Karnataka', lang: 'kn', lat: 12.9716, lon: 77.5946 }, // Bengaluru
+  { state: 'Karnataka', lang: 'kn', lat: 12.2958, lon: 76.6394 }, // Mysuru
+  { state: 'Karnataka', lang: 'kn', lat: 15.3647, lon: 75.124 }, // Hubballi
+  { state: 'Karnataka', lang: 'kn', lat: 12.9141, lon: 74.856 }, // Mangaluru
+
+  // Kerala -> Malayalam
+  { state: 'Kerala', lang: 'ml', lat: 8.5241, lon: 76.9366 }, // Thiruvananthapuram
+  { state: 'Kerala', lang: 'ml', lat: 9.9312, lon: 76.2673 }, // Kochi
+  { state: 'Kerala', lang: 'ml', lat: 11.2588, lon: 75.7804 }, // Kozhikode
+
+  // Goa -> Konkani
+  { state: 'Goa', lang: 'kok', lat: 15.4909, lon: 73.8278 }, // Panaji
+
+  // Maharashtra -> Marathi
+  { state: 'Maharashtra', lang: 'mr', lat: 19.076, lon: 72.8777 }, // Mumbai
+  { state: 'Maharashtra', lang: 'mr', lat: 18.5204, lon: 73.8567 }, // Pune
+  { state: 'Maharashtra', lang: 'mr', lat: 21.1458, lon: 79.0882 }, // Nagpur
+  { state: 'Maharashtra', lang: 'mr', lat: 19.9975, lon: 73.7898 }, // Nashik
+  { state: 'Maharashtra', lang: 'mr', lat: 19.8762, lon: 75.3433 }, // Aurangabad
+
+  // Gujarat -> Gujarati
+  { state: 'Gujarat', lang: 'gu', lat: 23.0225, lon: 72.5714 }, // Ahmedabad
+  { state: 'Gujarat', lang: 'gu', lat: 21.1702, lon: 72.8311 }, // Surat
+  { state: 'Gujarat', lang: 'gu', lat: 22.3072, lon: 73.1812 }, // Vadodara
+  { state: 'Gujarat', lang: 'gu', lat: 22.3039, lon: 70.8022 }, // Rajkot
+
+  // West Bengal -> Bengali
+  { state: 'West Bengal', lang: 'bn', lat: 22.5726, lon: 88.3639 }, // Kolkata
+  { state: 'West Bengal', lang: 'bn', lat: 23.5204, lon: 87.3119 }, // Durgapur
+  { state: 'West Bengal', lang: 'bn', lat: 26.7271, lon: 88.3953 }, // Siliguri
+
+  // Odisha -> Odia
+  { state: 'Odisha', lang: 'or', lat: 20.2961, lon: 85.8245 }, // Bhubaneswar
+  { state: 'Odisha', lang: 'or', lat: 21.4669, lon: 83.9812 }, // Sambalpur
+
+  // Punjab -> Punjabi
+  { state: 'Punjab', lang: 'pa', lat: 30.901, lon: 75.8573 }, // Ludhiana
+  { state: 'Punjab', lang: 'pa', lat: 31.634, lon: 74.8723 }, // Amritsar
+  { state: 'Punjab', lang: 'pa', lat: 30.7333, lon: 76.7794 }, // Chandigarh
+
+  // Assam -> Assamese
+  { state: 'Assam', lang: 'as', lat: 26.1445, lon: 91.7362 }, // Guwahati
+  { state: 'Assam', lang: 'as', lat: 27.4728, lon: 94.912 }, // Dibrugarh
+
+  // Manipur -> Manipuri (Meitei)
+  { state: 'Manipur', lang: 'mni', lat: 24.817, lon: 93.9368 }, // Imphal
+
+  // Sikkim -> Nepali
+  { state: 'Sikkim', lang: 'ne', lat: 27.3389, lon: 88.6065 }, // Gangtok
+
+  // Jammu & Kashmir -> Kashmiri / Dogri
+  { state: 'Kashmir', lang: 'ks', lat: 34.0837, lon: 74.7973 }, // Srinagar
+  { state: 'Jammu', lang: 'doi', lat: 32.7266, lon: 74.857 }, // Jammu
+
+  // Hindi Belt -> Hindi
+  { state: 'Delhi NCR', lang: 'hi', lat: 28.6139, lon: 77.209 },
+  { state: 'Uttar Pradesh', lang: 'hi', lat: 26.8467, lon: 80.9462 }, // Lucknow
+  { state: 'Rajasthan', lang: 'hi', lat: 26.9124, lon: 75.7873 }, // Jaipur
+  { state: 'Madhya Pradesh', lang: 'hi', lat: 23.2599, lon: 77.4126 }, // Bhopal
+  { state: 'Bihar', lang: 'hi', lat: 25.5941, lon: 85.1376 }, // Patna
+  { state: 'Jharkhand', lang: 'hi', lat: 23.3441, lon: 85.3096 }, // Ranchi
+  { state: 'Chhattisgarh', lang: 'hi', lat: 21.2514, lon: 81.6296 }, // Raipur
 ];
 
 export function detectRegionLanguage(lat, lon) {
-  for (const r of INDIA_REGIONS) {
-    if (lat >= r.minLat && lat <= r.maxLat && lon >= r.minLon && lon <= r.maxLon) {
-      return { state: r.state, languageCode: r.lang };
+  if (typeof lat !== 'number' || typeof lon !== 'number' || Number.isNaN(lat) || Number.isNaN(lon)) {
+    return { state: null, languageCode: 'en' };
+  }
+  // Outside India's approximate geographic bounds -> default to English
+  if (lat < 6.5 || lat > 37.5 || lon < 68.0 || lon > 97.5) {
+    return { state: null, languageCode: 'en' };
+  }
+
+  let best = null;
+  let bestDist = Infinity;
+  for (const hub of INDIA_REGIONAL_HUBS) {
+    const dLat = lat - hub.lat;
+    const dLon = lon - hub.lon;
+    const distSq = dLat * dLat + dLon * dLon;
+    if (distSq < bestDist) {
+      bestDist = distSq;
+      best = hub;
     }
   }
-  return { state: null, languageCode: 'en' };
+  if (!best) return { state: null, languageCode: 'en' };
+  return { state: best.state, languageCode: best.lang };
 }

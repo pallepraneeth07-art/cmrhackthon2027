@@ -33,6 +33,13 @@ export default function PlantDoctorPage() {
     loadInitial();
   }, []);
 
+  // Revoke object URLs on replacement/unmount to prevent memory leaks
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
   function handleFileChange(e) {
     const selected = e.target.files?.[0];
     if (!selected) return;

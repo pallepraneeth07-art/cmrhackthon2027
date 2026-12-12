@@ -261,7 +261,7 @@ export default function DashboardPage() {
           const st = evaluateSensorStatus(card.key, card.value);
           const Icon = card.icon;
           return (
-            <div key={card.key} className="card-interactive rounded-2xl border border-earth-200 bg-white p-5 shadow-card">
+            <div key={card.key} className="min-w-0 card-interactive rounded-2xl border border-earth-200 bg-white p-5 shadow-card">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
@@ -317,7 +317,7 @@ export default function DashboardPage() {
 
       {/* Section B: Live Monitoring Chart + Section C & D */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 rounded-2xl border border-earth-200 bg-white p-6 shadow-card">
+        <div className="min-w-0 lg:col-span-2 rounded-2xl border border-earth-200 bg-white p-6 shadow-card">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">

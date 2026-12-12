@@ -172,13 +172,14 @@ def confirm_voice_command(
             return {"executed": False, "message": "Emergency Stop is active. Command blocked."}
         if payload.mode == "hardware" and dev.get("connection_status") != "connected":
             return {"executed": False, "message": "ESP32 hardware is disconnected. Command blocked."}
-        col, val = {
-            "fan_on": ("fan_status", "ON"),
-            "fan_off": ("fan_status", "OFF"),
-            "mist_on": ("misting_status", "ON"),
-            "mist_off": ("misting_status", "OFF"),
-        }[cmd]
-        db.execute(f"UPDATE devices SET {col} = ? WHERE device_id = ?", (val, target_device))
+        actuator_updates = {
+            "fan_on": ("UPDATE devices SET fan_status = 'ON' WHERE device_id = ?", "ON"),
+            "fan_off": ("UPDATE devices SET fan_status = 'OFF' WHERE device_id = ?", "OFF"),
+            "mist_on": ("UPDATE devices SET misting_status = 'ON' WHERE device_id = ?", "ON"),
+            "mist_off": ("UPDATE devices SET misting_status = 'OFF' WHERE device_id = ?", "OFF"),
+        }
+        sql, val = actuator_updates[cmd]
+        db.execute(sql, (target_device,))
         queue_device_command(db, target_device, cmd, "voice_ai", "Confirmed via GREENMIND VOICE AI.", payload.mode)
         result = {"executed": True, "status": val, "message": f"Command {cmd} executed safely."}
 

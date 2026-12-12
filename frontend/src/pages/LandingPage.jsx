@@ -70,7 +70,7 @@ export default function LandingPage() {
     <div className="min-h-screen bg-earth-50 text-slate-900">
       {/* Navbar */}
       <header className="sticky top-0 z-40 border-b border-earth-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-3 py-3 sm:px-6">
           <BrandLogo showTagline />
           <nav className="hidden lg:flex items-center gap-6 text-sm font-semibold text-slate-600">
             <a href="#about" className="transition hover:text-brand-700">{t('nav.about')}</a>
@@ -80,7 +80,7 @@ export default function LandingPage() {
             <a href="#ai-assistant" className="transition hover:text-brand-700">{t('nav.voice_ai')}</a>
             <a href="#contact" className="transition hover:text-brand-700">{t('nav.contact')}</a>
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <LanguageSelector compact />
             <Link
               to="/auth?mode=login"

@@ -15,9 +15,11 @@ export function AuthProvider({ children }) {
     }
     apiRequest('/auth/me')
       .then((u) => setUser(u))
-      .catch(() => {
-        setStoredToken(null);
-        setUser(null);
+      .catch((err) => {
+        if (!String(err.message || '').includes('Cannot reach')) {
+          setStoredToken(null);
+          setUser(null);
+        }
       })
       .finally(() => setLoading(false));
   }, []);
@@ -25,7 +27,7 @@ export function AuthProvider({ children }) {
   async function login(email, password) {
     const data = await apiRequest('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email: email.trim(), password }),
     });
     setStoredToken(data.access_token);
     setUser(data.user);

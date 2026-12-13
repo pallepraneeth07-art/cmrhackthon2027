@@ -38,50 +38,57 @@ SUPPORTED_LANGUAGES: Dict[str, Dict[str, str]] = {
 async def _call_llm(settings: Settings, system_prompt: str, user_prompt: str, image_bytes: Optional[bytes] = None, image_mime: str = "image/jpeg") -> Optional[str]:
     """Call configured LLM provider (OpenAI or Gemini) via HTTPX; return None if unconfigured or unreachable."""
     provider = settings.ai_provider.strip().lower()
-    if provider == "openai" and settings.openai_api_key.strip():
-        content: Any = user_prompt
-        if image_bytes:
-            b64 = base64.b64encode(image_bytes).decode("utf-8")
-            content = [
-                {"type": "text", "text": user_prompt},
-                {"type": "image_url", "image_url": {"url": f"data:{image_mime};base64,{b64}"}},
-            ]
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.post(
-                "https://api.openai.com/v1/chat/completions",
-                headers={"Authorization": f"Bearer {settings.openai_api_key.strip()}"},
-                json={
-                    "model": settings.openai_model,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": content},
-                    ],
-                    "temperature": 0.3,
-                },
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                return data["choices"][0]["message"]["content"]
+    try:
+        if provider == "openai" and settings.openai_api_key.strip():
+            content: Any = user_prompt
+            if image_bytes:
+                b64 = base64.b64encode(image_bytes).decode("utf-8")
+                content = [
+                    {"type": "text", "text": user_prompt},
+                    {"type": "image_url", "image_url": {"url": f"data:{image_mime};base64,{b64}"}},
+                ]
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                resp = await client.post(
+                    "https://api.openai.com/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {settings.openai_api_key.strip()}"},
+                    json={
+                        "model": settings.openai_model,
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": content},
+                        ],
+                        "temperature": 0.3,
+                    },
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    return data["choices"][0]["message"]["content"]
 
-    if provider == "gemini" and settings.gemini_api_key.strip():
-        parts: List[Dict[str, Any]] = [{"text": f"{system_prompt}\n\n{user_prompt}"}]
-        if image_bytes:
-            parts.append(
-                {
-                    "inline_data": {
-                        "mime_type": image_mime,
-                        "data": base64.b64encode(image_bytes).decode("utf-8"),
+        if provider == "gemini" and settings.gemini_api_key.strip():
+            parts: List[Dict[str, Any]] = [{"text": f"{system_prompt}\n\n{user_prompt}"}]
+            if image_bytes:
+                parts.append(
+                    {
+                        "inline_data": {
+                            "mime_type": image_mime,
+                            "data": base64.b64encode(image_bytes).decode("utf-8"),
+                        }
                     }
-                }
-            )
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent?key={settings.gemini_api_key.strip()}"
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.post(url, json={"contents": [{"parts": parts}]})
-            if resp.status_code == 200:
-                data = resp.json()
-                candidates = data.get("candidates", [])
-                if candidates:
-                    return candidates[0]["content"]["parts"][0]["text"]
+                )
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                resp = await client.post(
+                    url,
+                    headers={"x-goog-api-key": settings.gemini_api_key.strip()},
+                    json={"contents": [{"parts": parts}]},
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    candidates = data.get("candidates", [])
+                    if candidates:
+                        return candidates[0]["content"]["parts"][0]["text"]
+    except Exception:
+        return None
     return None
 
 
